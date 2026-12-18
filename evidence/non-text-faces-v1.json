@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "faces": {
+    "7ec8fc08582a10609f919f630fd20250ba93ae49b3603029eea6669f9fb313ad:0": {
+      "family": "fotograami-hearts01",
+      "reason": "non_text_glyphs_observed",
+      "bridge": "Close the shutters before noon.",
+      "source_frame_sha256": "a45f5c60ee28f2387ad3a4b13cd9705e734fbf78e6a102f9bbb9d38c07aa158f"
+    }
+  }
+}

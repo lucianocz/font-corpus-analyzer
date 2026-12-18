@@ -1,0 +1,107 @@
+[build-system]
+requires = ["hatchling==1.29.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "font-corpus-analyzer"
+version = "0.1.0"
+description = "Exact-face decisions for static Latin ASS subtitles"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "CLDR-LICENSE.txt"]
+dependencies = ["fonttools==4.69.1"]
+
+[project.optional-dependencies]
+cli = ["zlib-ng==1.1.0"]
+
+[project.scripts]
+font-corpus-analyzer = "font_corpus_analyzer.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["font_corpus_analyzer"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"analyze_fonts.py" = "analyze_fonts.py"
+"catalog_release.py" = "catalog_release.py"
+"font_catalog.py" = "font_catalog.py"
+"font_metrics.py" = "font_metrics.py"
+"font_policy.py" = "font_policy.py"
+"ink_metrics.py" = "ink_metrics.py"
+"latin_profiles.py" = "latin_profiles.py"
+"latin_ranking.py" = "latin_ranking.py"
+"multilingual_catalog.py" = "multilingual_catalog.py"
+"multilingual_lookup.py" = "multilingual_lookup.py"
+"native_cmap.py" = "native_cmap.py"
+"runtime_lookup.py" = "runtime_lookup.py"
+"unicode_coverage.py" = "unicode_coverage.py"
+"unicode_repertoire.py" = "unicode_repertoire.py"
+"update_catalog.py" = "update_catalog.py"
+"verify_renderer.py" = "verify_renderer.py"
+"evidence/non-text-faces-v1.json" = "evidence/non-text-faces-v1.json"
+"evidence/qualified-faces-v1.json" = "evidence/qualified-faces-v1.json"
+"calibration/ass_worker.py" = "calibration/ass_worker.py"
+"calibration/fc005/ass_pair_worker.py" = "calibration/fc005/ass_pair_worker.py"
+"calibration/fc005_revision/worker.py" = "calibration/fc005_revision/worker.py"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/.gitattributes",
+  "/.gitignore",
+  "/AGENTS.md",
+  "/CHANGELOG.md",
+  "/CLDR-LICENSE.txt",
+  "/LICENSE",
+  "/README.md",
+  "/analyze_fonts.py",
+  "/calibration/ass_worker.py",
+  "/calibration/fc005/ass_pair_worker.py",
+  "/calibration/fc005_revision/worker.py",
+  "/catalog_release.py",
+  "/ci/check_distribution.py",
+  "/ci/wheel_smoke.py",
+  "/docs/README.md",
+  "/docs/STATUS.md",
+  "/docs/development/api.md",
+  "/docs/development/architecture.md",
+  "/docs/development/catalog-format.md",
+  "/docs/development/font-matching.md",
+  "/docs/development/qualification.md",
+  "/docs/development/renderer-calibration.md",
+  "/docs/development/research-findings.md",
+  "/docs/development/technical-risks.md",
+  "/docs/publication.md",
+  "/evidence/non-text-faces-v1.json",
+  "/evidence/qualified-faces-v1.json",
+  "/font_corpus_analyzer/__init__.py",
+  "/font_corpus_analyzer/cli.py",
+  "/font_corpus_analyzer/decision.py",
+  "/font_corpus_analyzer/profiles.py",
+  "/font_corpus_analyzer/py.typed",
+  "/font_corpus_analyzer/renderer.py",
+  "/font_catalog.py",
+  "/font_metrics.py",
+  "/font_policy.py",
+  "/fonts/replacements/.gitkeep",
+  "/fonts/sources/.gitkeep",
+  "/ink_metrics.py",
+  "/latin_profiles.py",
+  "/latin_ranking.py",
+  "/multilingual_catalog.py",
+  "/multilingual_lookup.py",
+  "/native_cmap.py",
+  "/publication-files.txt",
+  "/pyproject.toml",
+  "/requirements-dev.txt",
+  "/requirements.txt",
+  "/run.ps1",
+  "/runtime_lookup.py",
+  "/test_analyze_fonts.py",
+  "/test_library.py",
+  "/test_multilingual_lookup.py",
+  "/test_update_catalog.py",
+  "/unicode_coverage.py",
+  "/unicode_repertoire.py",
+  "/update_catalog.py",
+  "/verify_renderer.py",
+]
