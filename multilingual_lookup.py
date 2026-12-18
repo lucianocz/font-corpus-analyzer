@@ -264,7 +264,8 @@ def validate_source(source, key, targets, exact_targets, coverage, non_text, nat
                 )
             else:
                 _check(
-                    not source_native and detail == [expected], "unresolved evidence"
+                    (not source_native or key in non_text) and detail == [expected],
+                    "unresolved evidence",
                 )
         else:
             _check(
@@ -454,6 +455,8 @@ def only_support_characters(characters):
 
 
 def unresolved_reason(source):
+    if source["profile_status"] == "non_text_glyphs_observed":
+        return "non_text_glyphs_observed"
     if source["coverage"] is None:
         return "unknown_native_coverage"
     if source["profile_status"] != "profiled":
@@ -522,9 +525,14 @@ def recommendation(data, face, locale, *, available_faces=(), text="", size=None
 def assess_source(ranges, language, text, size, known_non_text):
     """Apply the cue and coverage rules shared by read and compute paths."""
     if ranges is None:
-        return unresolved("unknown_native_coverage"), None
+        reason = (
+            "non_text_glyphs_observed" if known_non_text else "unknown_native_coverage"
+        )
+        return unresolved(reason), None
     check = compare_repertoire(ranges, language, text)
     check["known_non_text"] = known_non_text
+    if known_non_text:
+        return unresolved("non_text_glyphs_observed", coverage=check), check
     covered_support_gap = (
         text
         and not check["missing_text"]

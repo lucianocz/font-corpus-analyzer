@@ -4,6 +4,8 @@ The [publication allowlist](../publication-files.txt) covers the standalone anal
 
 The detailed research JSON, local runtime gzip, full calibration runs and sources, font binaries, outlines, images, local scripts and environments stay in the working copy. The reviewed recipe publishes selected face identities, numerical comparisons and evidence digests. It carries no font payload or private path. Treat the runtime catalog as local derived data. Publishing a catalog of vendor or user fonts requires its own permission and privacy review.
 
+For 0.1.1, the public source inventory still uses the 59 allowlisted paths, including the updated API, fixtures and wheel smoke check. The runtime and optional renderer diagnostics share the wheel. The generated full and targets-only catalogs, private-corpus parity and latency evidence, candidate manifest and review record are local verification artifacts. Authorize publication against the exact 0.1.1 source and distribution identities.
+
 ## License and origins
 
 The owner authorized GNU Affero General Public License version 3 only for the standalone code. The complete license text accompanies it. [Local AGPL text](../LICENSE) · [SPDX AGPL-3.0-only](https://spdx.org/licenses/AGPL-3.0-only.html) The capped cmap projection builds on the original standalone parser and the [OpenType cmap specification](https://learn.microsoft.com/en-us/typography/opentype/spec/cmap). Family and PostScript names, face digests, variant lists and recorded measurements are identification and measurement facts. The historical recipe extracts exact decisions and measurement facts from the two bound research candidates.

@@ -5,6 +5,8 @@ import gzip
 import json
 import re
 from collections import defaultdict
+from decimal import Decimal
+from math import isfinite
 from pathlib import Path
 from unicodedata import normalize
 
@@ -34,14 +36,22 @@ def variant_key(weight, italic):
     return f"{weight}:{int(italic)}"
 
 
+def valid_size(size):
+    return (
+        type(size) is int
+        and size > 0
+        or (type(size) is float and isfinite(size) and size > 0)
+    )
+
+
 def applied_size(size, ratio_milli):
-    if (
-        type(size) is not int
-        or type(ratio_milli) is not int
-        or min(size, ratio_milli) < 1
-    ):
-        raise ValueError("positive integer ASS size and ratio numerator required")
-    return max(1, size * ratio_milli // 1000)
+    if not valid_size(size) or type(ratio_milli) is not int or ratio_milli < 1:
+        raise ValueError("positive finite ASS size and positive integer ratio required")
+    # ASS sizes are decimal. Use the caller's float spelling before flooring.
+    numerator, denominator = (
+        (size, 1) if type(size) is int else Decimal(str(size)).as_integer_ratio()
+    )
+    return max(1, numerator * ratio_milli // (1000 * denominator))
 
 
 def build_indexes(sources):

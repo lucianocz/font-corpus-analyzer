@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Resolve static ASS typography using the qualified fixed-pair policy."""
+"""Predict exact-face matches and optionally verify renderer observations."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -18,10 +18,11 @@ from multilingual_lookup import (
     recommendation,
     replacement,
     unresolved,
+    valid_ass_name,
     valid_identity,
     verify_replacement,
 )
-from runtime_lookup import alias_key
+from runtime_lookup import alias_key, applied_size, valid_size
 from unicode_repertoire import missing, resolve_locale
 
 from .profiles import (
@@ -35,9 +36,12 @@ from .profiles import (
 
 @dataclass(frozen=True)
 class AssStyle:
+    """Authored ASS flags and the optional exact numeric source weight."""
+
     family: str
     bold: int
     italic: int
+    weight: int | None = None
 
 
 @dataclass(frozen=True)
@@ -93,7 +97,7 @@ class Decision:
     inline_b: int | None
     inline_i: int | None
     ratio_milli: int | None
-    applied_size: int | None
+    applied_size: int | float | None
     evidence: DecisionEvidence
 
     @property
@@ -131,7 +135,7 @@ def _decision(result, face=None, *, coverage=None, proposed=None, provider=None)
     )
 
 
-def _compute(data, index, face, language, text, size, profiles, available):
+def _compute(data, index, face, language, text, profiles, available):
     try:
         analysis = analyze_font(data, face_index=index)
     except FONT_ERRORS as error:
@@ -143,12 +147,10 @@ def _compute(data, index, face, language, text, size, profiles, available):
     source = analysis.faces[str(index)]
     release, excluded = evidence()
     early, check = assess_source(
-        source["ranges"], language, text, size, face in excluded
+        source["ranges"], language, text, None, face in excluded
     )
     if early is not None:
         return early, source
-    if face in excluded:
-        return unresolved("non_text_glyphs_observed", coverage=check), source
     if profiles is None:
         return unresolved("missing_target_profiles", coverage=check), source
     if profiles._data["algorithm_sha256"] != profile_identity():
@@ -186,12 +188,10 @@ def _compute(data, index, face, language, text, size, profiles, available):
     if status != REPLACE:
         return unresolved(detail, coverage=check), row
     reference, ratio = detail
-    return replacement(profiles._rows[reference], ratio, exact, size, check), row
+    return replacement(profiles._rows[reference], ratio, exact, None, check), row
 
 
-def _choose(
-    data, index, face, locale, language, text, size, catalog, profiles, available
-):
+def _choose(data, index, face, locale, language, text, catalog, profiles, available):
     if (
         catalog is not None
         and profiles is not None
@@ -208,37 +208,36 @@ def _choose(
             locale,
             available_faces=available,
             text=text,
-            size=size,
         )
         if choice.get("reason") != "selected_target_missing_native_coverage":
             return choice, catalog._compact["sources"][face]
-    return _compute(data, index, face, language, text, size, profiles, available)
+    return _compute(data, index, face, language, text, profiles, available)
 
 
 def decide(
     font: bytes | str | Path | None,
     locale: str,
     *,
-    available_faces: Iterable[str],
+    available_faces: Iterable[str] | None = None,
     face_index: int | None = None,
     style: AssStyle | None = None,
-    size: int | None = None,
-    text: str = "",
+    size: float | None = None,
+    text: str | None = None,
     catalog: Catalog | None = None,
     target_profiles: TargetProfiles | None = None,
     renderer: RendererEvidence | None = None,
 ) -> Decision:
-    """Return a typed decision for one exact source face and static ASS request."""
+    """Match one exact font face. Explicit cue text opts into renderer qualification."""
     language, reason = resolve_locale(locale)
     if reason:
         return _decision(unresolved(reason))
-    if size is not None and (type(size) is not int or size < 1):
+    if size is not None and not valid_size(size):
         return _decision(unresolved("invalid_authored_size"))
     if font is None:
         return _decision(unresolved("missing_source_font"))
     try:
         data = read_font(font)
-    except (OSError, ValueError) as error:
+    except (OSError, TypeError, ValueError) as error:
         return _decision(unresolved("unreadable_source_font", diagnostic=str(error)))
     if face_index is None and data.startswith(b"ttcf"):
         return _decision(unresolved("missing_collection_face_index"))
@@ -246,23 +245,36 @@ def decide(
     if type(index) is not int or not 0 <= index < 1024:
         return _decision(unresolved("invalid_source_face_index"))
     face = f"{sha256(data).hexdigest()}:{index}"
-    available = frozenset(available_faces)
-    if not all(valid_identity(key) for key in available):
-        return _decision(unresolved("invalid_target_identity"), face)
     profiles = (
         target_profiles
         if target_profiles is not None
         else (catalog.target_profiles if catalog else None)
     )
+    if available_faces is None:
+        available = profiles.faces if profiles is not None else frozenset()
+    else:
+        try:
+            available = frozenset(available_faces)
+        except TypeError:
+            return _decision(unresolved("invalid_target_identity"), face)
+        if not all(valid_identity(key) for key in available):
+            return _decision(unresolved("invalid_target_identity"), face)
+    font_level = text is None and renderer is None
+    cue = "" if text is None else text
     choice, source = _choose(
-        data, index, face, locale, language, text, size, catalog, profiles, available
+        data, index, face, locale, language, cue, catalog, profiles, available
     )
+    if style is not None and source is not None and choice["status"] != "unresolved":
+        mismatch = _style_mismatch(style, source, check_bold=font_level)
+        if mismatch:
+            return _decision(unresolved(mismatch, coverage=choice["coverage"]), face)
     if choice["status"] != REPLACE:
         if choice["status"] == "preserve":
             choice = dict(choice, ratio_milli=1000, size=size)
         return _decision(choice, face)
 
-    coverage = choice["coverage"]
+    if size is not None:
+        choice["size"] = applied_size(size, choice["ratio_milli"])
     proposed = Proposal(
         choice["face"],
         choice["family"],
@@ -274,6 +286,49 @@ def decide(
         choice["ratio_milli"],
         choice.get("size"),
     )
+    if font_level:
+        receipt = choice.get("fixture_receipt")
+        if style is not None and receipt and style.bold != receipt["source_style_bold"]:
+            return _decision(
+                unresolved(
+                    "historical_pair_source_style_mismatch", coverage=choice["coverage"]
+                ),
+                face,
+            )
+        prediction = dict(choice, style_bold=proposed.style_bold_options[0])
+        return _decision(prediction, face, proposed=proposed)
+    return _qualify(
+        choice, face, source, style, size, cue, available, renderer, proposed
+    )
+
+
+def _style_mismatch(style, source, *, check_bold):
+    if (
+        not valid_ass_name(style.family)
+        or type(style.bold) is not int
+        or style.bold not in (0, -1)
+        or type(style.italic) is not int
+        or style.italic not in (0, -1)
+        or style.weight is not None
+        and (type(style.weight) is not int or not 1 <= style.weight <= 1000)
+    ):
+        return "invalid_authored_style"
+    if (
+        alias_key(style.family) not in source["aliases"]
+        or type(source["italic"]) is not bool
+        or style.italic != -int(source["italic"])
+        or style.weight is not None
+        and style.weight != source["weight"]
+        or check_bold
+        and style.bold == -1
+        and (source["weight"] is None or source["weight"] < 600)
+    ):
+        return "authored_source_style_mismatch"
+    return None
+
+
+def _qualify(choice, face, source, style, size, text, available, renderer, proposed):
+    coverage = choice["coverage"]
     if renderer is None:
         return _decision(
             unresolved("missing_renderer_evidence"),
@@ -318,6 +373,8 @@ def decide(
         available=available,
         historical_peers=renderer.historical_peers,
     )
+    if verified["status"] == REPLACE:
+        verified["confidence"] = "renderer_verified"
     return _decision(
         verified, face, coverage=coverage, proposed=proposed, provider=renderer.provider
     )

@@ -164,7 +164,7 @@ class TargetProfiles:
 
     @property
     def faces(self) -> frozenset[str]:
-        """Catalogued exact identities. Actual availability comes from the caller."""
+        """Exact catalogued identities intended for use as replacements."""
         return self._keys
 
     @classmethod

@@ -8,6 +8,8 @@ Keep the runtime contract, generator, reader and tests synchronized. Add regress
 
 Keep the catalog a cache of the shared single-face analyzer, candidate matcher and ASS size calculation. Test exact decision parity across catalog, fresh analysis and the installed wheel. Bind cache applicability to the algorithm, repertoires, evidence and exact target profiles. Keep actual renderer observations scoped to their input texts, sizes and peers.
 
+Font-level matching uses native required repertoire and measured face evidence. A catalog lists intended targets and callers can restrict their exact identities. Keep renderer observations optional for predictions and mandatory for claims of verified selection. Review changes to coverage policy, ranking or historical receipts separately.
+
 Freeze the corpus ranking, locale repertoires and held-out comparisons before judging the rendered results. Keep predictions, individual fixture receipts and owner dispositions distinct. Bind independent review to the actual catalog, source candidate and evidence.
 
 Keep the fixed-pair reader, generator evidence requirements and translator review separate. Record coverage and availability failures explicitly. Review each new catalog schema with the exact source inventory, cross-platform builds, representative raster evidence and a hashed publication allowlist.

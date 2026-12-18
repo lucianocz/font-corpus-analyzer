@@ -50,8 +50,8 @@ def main(cli):
         )
 
         catalog = Catalog.load(output)
-        options = {"available_faces": {target_face}, "size": 36}
-        for locale, status in (("cs", "preserve"), ("pl", "unresolved")):
+        options = {"size": 36.75}
+        for locale, status in (("cs", "preserve"), ("pl", "replace")):
             hit = decide(source, locale, catalog=catalog, **options)
             fresh = decide(
                 source.read_bytes(),
@@ -60,10 +60,10 @@ def main(cli):
                 **options,
             )
             assert hit == fresh and hit.status == status, (hit, fresh)
-        assert (
-            decide(source, "pl", catalog=catalog, **options).evidence.proposal.face
-            == target_face
-        )
+        predicted = decide(source, "pl", catalog=catalog, **options)
+        assert predicted.target_face == target_face
+        assert predicted.evidence.confidence == "predicted"
+        assert predicted.applied_size == 36
 
 
 if __name__ == "__main__":

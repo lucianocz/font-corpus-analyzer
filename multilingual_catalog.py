@@ -91,6 +91,8 @@ def match_repertoire(
     source, language, native, native_targets, ranking, exact, target_ids
 ):
     """Select one fixed pair from the same ranked candidates for build and runtime."""
+    if source["profile_status"] == "non_text_glyphs_observed":
+        return UNRESOLVED, unresolved_reason(source)
     if language in native:
         return PRESERVE, None
     if exact and language == "cs":

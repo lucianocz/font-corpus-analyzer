@@ -1,10 +1,14 @@
 # Qualification
 
+## Font-level runtime in the 0.1.1 candidate
+
+The fast API projects the existing repertoire pairs and outline estimates into font-level decisions. Digit and support-punctuation gaps count as missing required coverage. The cue-specific support-gap exception keeps its narrower scope. Qualification compares the full corpus with the canonical generator, exercises target subsets and fractional sizes, and runs fixture and clean-wheel checks on Windows and Linux. A predicted result gives the intended exact member. Renderer observations and historical cue grades apply in their individual contexts.
+
 ## FontTools 4.69.1 qualification for 0.1.0
 
 The owner approved `fonttools==4.69.1` for the standalone 0.1.0 candidate. Three TrueType faces have format 2 `post` tables with zero glyph names. The 4.65.0 reader raised `ValueError` while opening those tables. With 4.69.1 the mappings and outlines are readable. The dependency trial and the prior decision records stay sealed. [Upstream parser fix](https://github.com/fonttools/fonttools/pull/4274)
 
-The read-only inventory comprises 3,842 paths, 3,768 distinct payloads, 3,752 source faces and 166 replacement faces. One explicit source file also participates in the replacement inventory. Comparing 22,512 source and repertoire decisions at eight size settings produced the same 18 changes at every setting. German and English gain six native preservation decisions. Czech, Slovak, Polish and Hungarian gain 12 replacement proposals. All 166 target profile bodies agree. Corpus totals are 12,024 preserve, 8,546 replacement proposals and 1,942 unresolved. Proposal counts describe the inventory and repertoire. The runtime still requires evidence for the actual cue and available renderer faces.
+The read-only inventory comprises 3,842 paths, 3,768 distinct payloads, 3,752 source faces and 166 replacement faces. One explicit source file also participates in the replacement inventory. Comparing 22,512 source and repertoire decisions at eight size settings produced the same 18 changes at every setting. German and English gain six native preservation decisions. Czech, Slovak, Polish and Hungarian gain 12 replacement proposals. All 166 target profile bodies agree. Corpus totals are 12,024 preserve, 8,546 replacement proposals and 1,942 unresolved. Proposal counts describe the inventory and repertoire. The 0.1.0 replacement gate required evidence for the actual cue and available renderer faces.
 
 FreeType 2.13.2 agreed with all 251 native scalars on each newly readable face. The 39 measured glyphs per face agreed on advances within 0.006 design units and on outline bounds within 0.421 design units. The pinned 960 × 540 libass renderer exercised native source bridges, the preservation controls and localized target cues. The panels use paired native bridges and localized target-only rasters. Review readability and layout in the actual translated track. No matching weights, ratios, size rules or historical dispositions changed.
 

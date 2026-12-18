@@ -28,23 +28,25 @@ python3 -m venv .venv
 
 Repeat either input option to add a TTF, OTF, TTC, OTC or WOFF file or search a directory recursively. Source and replacement trees must be separate. Put the output and cache outside both trees and create the output's parent directory first. Quote paths containing spaces. The generator reads original font files and never edits them.
 
-Analysis checkpoints reuse exact font bytes across runs. Changes to FontTools or the analyzer select new checkpoints. Changes to the target inventory invalidate ranking. Rebuild a decision cache generated with FontTools 4.65.0 before using it with this release. A successful build replaces the output atomically and keeps existing bytes and modification time when the result is identical. Empty input directories are allowed. An empty source tree builds target profiles for later single-face analysis. The output and checkpoints retain empty `.lock` files for coordination.
+Analysis checkpoints reuse exact font bytes across runs. Changes to FontTools or the analyzer select new checkpoints. Changes to the target inventory invalidate ranking. Rebuild earlier decision caches with 0.1.1 to get current cache and profile identities. A successful build replaces the output atomically and keeps existing bytes and modification time when the result is identical. Empty input directories are allowed. An empty source tree builds target profiles for later single-face analysis. The output and checkpoints retain empty `.lock` files for coordination.
 
 ## Use the Python API
 
 ```python
-from font_corpus_analyzer import Catalog, analyze_font, decide
+from font_corpus_analyzer import Catalog, decide
 
-source = "./fonts/sources/original.ttf"
-print(analyze_font(source).sha256)
 catalog = Catalog.load("./font-decision-cache.json.gz")
-decision = decide(
-    source, "cs-CZ", text="Řekni mi.", size=36, available_faces=(), catalog=catalog
-)
-print(decision.status, decision.reason)
+decision = decide("./fonts/sources/original.ttf", "cs-CZ", catalog=catalog, size=36.5)
+print(decision.status, decision.reason, decision.evidence.confidence)
+if decision.status == "replace":
+    print(
+        decision.target_family, decision.inline_b, decision.ratio, decision.applied_size
+    )
 ```
 
-The example supplies no observed replacement faces. For an actual replacement, supply the renderer's exact `sha256:member` inventory and `RendererEvidence` for the authored source and the candidate's style and numeric inline requests. Use `probe` to measure an exact static face and `replay` to verify the sealed Czech receipts. Both need Docker running in Linux container mode with the exact renderer image already installed. See the [API and CLI reference](docs/development/api.md) and [renderer setup](docs/development/renderer-calibration.md).
+Reuse the loaded catalog across requests. Pass a path or the original font bytes, and supply `face_index` for a collection. The result can preserve a natively compatible face, predict a replacement from the intended target inventory, or leave the request unresolved. Pass `available_faces` to constrain matching to specific `sha256:member` targets. The catalog describes intended targets. Installed availability and actual font selection depend on the renderer.
+
+Optional cue and renderer qualification uses `RendererEvidence`. Use `probe` for raster diagnostics and `replay` to check the sealed Czech receipts. Those commands require the pinned Linux Docker image. See the [API and CLI reference](docs/development/api.md) and [renderer setup](docs/development/renderer-calibration.md).
 
 Coverage describes native scalar mappings. Shaping, synthetic styles, variable or color replacement cuts, cue reflow and readability can require separate evidence or manual review. Preserve authored ScaleX, ScaleY and spacing when applying a replacement.
 

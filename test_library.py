@@ -136,6 +136,7 @@ class LibraryTests(unittest.TestCase):
             "available_faces": self.available,
             "catalog": self.catalog,
             "size": 36,
+            "text": "",
             **choices,
         }
         return decide(options.pop("font", self.source), **options)
@@ -150,6 +151,108 @@ class LibraryTests(unittest.TestCase):
             digest_json(data["target_profiles"]["faces"]),
             "823f303998bc69afabb9f0bd2b47e65b69867b2febbad298997d7e4d4d3d9216",
         )
+
+    def test_font_level_cache_and_fresh_skip_renderer_and_keep_numeric_variant(self):
+        opts = {"size": 36.75, "style": AssStyle("Original", 0, -1, weight=400)}
+        data = self.source.read_bytes()
+        with (
+            patch("font_corpus_analyzer.decision.verify_replacement") as verify,
+            patch("font_corpus_analyzer.renderer.RasterRequest.measure") as raster,
+        ):
+            with patch("font_corpus_analyzer.decision.analyze_font") as analyze:
+                cached = decide(self.source, "pl-PL", catalog=self.catalog, **opts)
+                analyze.assert_not_called()
+            fresh = decide(data, "pl-PL", target_profiles=self.profiles, **opts)
+            verify.assert_not_called()
+            raster.assert_not_called()
+        self.assertEqual(cached, fresh)
+        self.assertEqual(
+            (cached.status, cached.target_face, cached.style_bold, cached.style_italic),
+            ("replace", self.first, -1, -1),
+        )
+        self.assertEqual((cached.inline_b, cached.inline_i), (600, 1))
+        self.assertEqual(cached.evidence.confidence, "predicted")
+        self.assertIsNone(cached.evidence.renderer)
+        self.assertEqual(cached.applied_size, applied_size(36.75, cached.ratio_milli))
+        no_size = decide(data, "pl", catalog=self.catalog)
+        self.assertEqual(no_size.ratio, cached.ratio)
+        self.assertIsNone(no_size.applied_size)
+
+    def test_fractional_size_is_floored_after_scaling(self):
+        for size, milli, expected in (
+            (27.9, 900, 25),
+            (7.2, 1250, 9),
+            (0.25, 650, 1),
+            (1, 650, 1),
+        ):
+            with self.subTest(size=size, milli=milli):
+                self.assertEqual(applied_size(size, milli), expected)
+        source = self.source.read_bytes()
+        preserved = decide(source, "en", catalog=self.catalog, size=1.75)
+        self.assertEqual((preserved.status, preserved.applied_size), ("preserve", 1.75))
+        for size in (0, -1.5, True, float("inf"), float("nan")):
+            with self.subTest(size=size):
+                self.assertEqual(
+                    decide(source, "pl", catalog=self.catalog, size=size).reason,
+                    "invalid_authored_size",
+                )
+
+    def test_font_level_requires_support_characters_and_filters_targets(self):
+        font = self.root / "source-with-gap.ttf"
+        make_latin(font, "Support gap", omitted="!", italic=True)
+        font_level = decide(font, "pl", catalog=self.catalog)
+        cue = decide(font, "pl", catalog=self.catalog, text="Ładny")
+        self.assertEqual(font_level.status, "replace")
+        self.assertEqual(font_level.evidence.missing_required, "!")
+        self.assertEqual(cue.reason, "cue_covered_with_repertoire_support_gap")
+        restricted = decide(
+            font, "pl", catalog=self.catalog, available_faces=[self.second]
+        )
+        self.assertEqual(restricted.target_face, self.second)
+        empty = decide(font, "pl", catalog=self.catalog, available_faces=())
+        self.assertEqual(empty.reason, "no_available_target_profiles")
+        self.assertEqual(
+            decide(font, "pl", catalog=self.catalog, available_faces=["First"]).reason,
+            "invalid_target_identity",
+        )
+
+    def test_font_level_abstains_for_mismatched_style_and_unsupported_locale(self):
+        for style in (
+            AssStyle("Original", 0, -1, weight=500),
+            AssStyle("Original", -1, -1, weight=400),
+            AssStyle("Original", 0, 0),
+            AssStyle("Another", 0, -1),
+        ):
+            with self.subTest(style=style):
+                self.assertEqual(
+                    decide(self.source, "pl", catalog=self.catalog, style=style).reason,
+                    "authored_source_style_mismatch",
+                )
+        self.assertEqual(
+            decide(self.source, "fr-FR", catalog=self.catalog).reason,
+            "unsupported_locale",
+        )
+
+    def test_font_level_withholds_unrankable_target_with_native_coverage(self):
+        compressed = self.root / "target.woff"
+        with TTFont(self.a, recalcTimestamp=False) as font:
+            font.flavor = "woff"
+            font.save(compressed)
+        profiles = TargetProfiles.from_fonts([compressed])
+        result = decide(self.source, "pl", target_profiles=profiles)
+        self.assertEqual(result.status, "unresolved")
+        self.assertEqual(result.reason, "no_suitable_typographic_candidate")
+        self.assertIsNone(result.target_face)
+
+    def test_font_level_withholds_observed_pictograms_despite_native_mappings(self):
+        with patch(
+            "font_corpus_analyzer.decision.evidence",
+            return_value=({}, {self.source_key: {}}),
+        ):
+            result = decide(self.source, "en", target_profiles=self.profiles)
+        self.assertEqual(result.status, "unresolved")
+        self.assertEqual(result.reason, "non_text_glyphs_observed")
+        self.assertEqual(result.evidence.missing_required, "")
 
     def test_probe_mounts_disposable_copy_with_configured_docker(self):
         staging = self.root / "probe files, temporary"
@@ -238,6 +341,7 @@ class LibraryTests(unittest.TestCase):
             catalog=None, target_profiles=self.profiles, renderer=renderer
         )
         self.assertEqual(cached, computed)
+        self.assertEqual(cached.evidence.confidence, "renderer_verified")
         self.assertEqual(
             (
                 cached.status,

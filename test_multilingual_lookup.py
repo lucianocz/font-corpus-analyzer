@@ -479,6 +479,19 @@ class MultilingualTests(unittest.TestCase):
             recommendation(data, source, "en")["coverage"]["known_non_text"]
         )
         self.assertEqual(
+            data["sources"][source]["decisions"]["en"],
+            ["unresolved", "non_text_glyphs_observed"],
+        )
+        self.assertEqual(
+            recommendation(data, source, "en")["reason"], "non_text_glyphs_observed"
+        )
+        # Older artifacts recorded a preserve row for this complete scalar map.
+        data["sources"][source]["decisions"]["en"] = ["preserve"]
+        validate(data)
+        self.assertEqual(
+            recommendation(data, source, "en")["reason"], "non_text_glyphs_observed"
+        )
+        self.assertEqual(
             recommendation(data, source, "pl")["reason"], "non_text_glyphs_observed"
         )
         self.assertFalse(
